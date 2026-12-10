@@ -110,9 +110,9 @@ button,input{font:inherit;font-size:16px}
       <li>Mods call squares in chat by number as things happen on the show (watch for <code>BINGO CALL!</code>).</li>
       <li>Mark your card here. Your marks stay in this browser only; chat's called list is what counts.</li>
       <li>Got five in a row, column or diagonal? Type <code>!bingo</code> in chat. The bot checks your card against called squares.</li>
-      <li>First verified bingo wins the biggest point prize; later bingos still pay out. <code>!called</code> shows what's been called.</li>
-      <li>Don't like a square? Type <code>!swap</code> and its number in chat to trade it for a new one (<span id="cost"></span> points, up to <span id="maxs"></span> swaps). Then tap Swap here and pick the same square so your card matches.</li>
-      <li>Want a whole new card? Type <code>!newcard</code> in chat (<span id="ccost"></span> points), then tap New card here. A new card comes with fresh swaps.</li>
+      <li>First verified bingo wins the biggest token prize; later bingos still pay out. <code>!called</code> shows what's been called.</li>
+      <li>Don't like a square? Type <code>!swap</code> and its number in chat to trade it for a new one (<span id="cost"></span> tokens, up to <span id="maxs"></span> swaps). Then tap Swap here and pick the same square so your card matches.</li>
+      <li>Want a whole new card? Type <code>!newcard</code> in chat (<span id="ccost"></span> tokens), then tap New card here. A new card comes with fresh swaps.</li>
     </ol>
     <h2>All squares</h2>
     <ol class="list" id="list"></ol>
@@ -245,7 +245,7 @@ function bingoLines(card, markedNums) {
     $('swap').textContent = swapping ? 'Cancel swap' : 'Swap a square (' + left + ' left)';
     $('swap').disabled = left <= 0 && !swapping;
     $('newcard').classList.toggle('armed', newArmed);
-    $('newcard').textContent = newArmed ? 'Tap again to confirm' : 'New card (' + CARD_COST + ' pts)';
+    $('newcard').textContent = newArmed ? 'Tap again to confirm' : 'New card (' + CARD_COST + ' tokens)';
     $('undo').hidden = !st.hist.length;
     renderList();
   }
@@ -258,7 +258,7 @@ function bingoLines(card, markedNums) {
     const repl = bingoCard(user, SEED, SQUARES.length, st.swaps.concat(n), st.r)[at];
     if (repl === n) { note('No spare squares left to swap in.'); render(); return; }
     remember(); st.swaps.push(n); save(); rebuild();
-    note('Swapped #' + n + ' for #' + repl + '. Type !swap ' + n + ' in chat to make it official (' + SWAP_COST + ' points). If chat says no, tap Undo.');
+    note('Swapped #' + n + ' for #' + repl + '. Type !swap ' + n + ' in chat to make it official (' + SWAP_COST + ' tokens). If chat says no, tap Undo.');
     render();
   }
 
@@ -299,10 +299,10 @@ function bingoLines(card, markedNums) {
   });
   $('newcard').addEventListener('click', () => {
     swapping = false;
-    if (!newArmed) { newArmed = true; note('A whole new card costs ' + CARD_COST + ' points and resets your swaps. Tap again to confirm.'); render(); return; }
+    if (!newArmed) { newArmed = true; note('A whole new card costs ' + CARD_COST +  ' tokens and resets your swaps. Tap again to confirm.'); render(); return; }
     newArmed = false;
     remember(); st.r += 1; st.swaps = []; save(); rebuild();
-    note('New card loaded. Type !newcard in chat to make it official (' + CARD_COST + ' points). If chat says no, tap Undo.');
+    note('New card loaded. Type !newcard in chat to make it official (' + CARD_COST + ' tokens). If chat says no, tap Undo.');
     render();
   });
   $('undo').addEventListener('click', () => {
