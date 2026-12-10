@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Awards bingo</title>
+<meta name="claude:search" content="A bingo card page for watching The Game Awards with a Twitch chat. A viewer types their Twitch name to load their own 5 by 5 card of numbered prediction squares and taps squares to mark them as things happen during the show. Looks like a printed awards-night ballot card in crimson and gold. Also called a stream bingo or watch-party bingo card.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Figtree:wght@400;600;800&display=swap">
+<style>
+/* VOICE: festive watch-party, but tidy and quick to read mid-show.
+   IDEA: a printed awards-night ballot card handed to each guest at the door.
+   PICTURE: the viewer's own 5x5 card, big, with gold stamps on marked squares.
+   COLOUR and TYPE: curtain crimson field, ivory card stock, gold stamp; Oswald titles, Figtree body.
+   LAYOUT: crimson header band with name entry, card centred under it, numbered square list below. */
+:root{color-scheme:light dark;--bg:light-dark(#f6efe4,#140709);--ink:light-dark(#241014,#f4e9dc);--muted:light-dark(#6d5458,#bfa9a3);--curtain:light-dark(#8e1027,#5c0a18);--card:light-dark(#fffaf1,#24100f);--line:light-dark(#e3d4bd,#4a2a26);--gold:light-dark(#b8860b,#e2b23c);--stamp:light-dark(#f3d27a,#7a5a12)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Oswald,Impact,sans-serif;font-weight:700;line-height:1.05;text-wrap:balance;margin:0}
+.band{padding:clamp(20px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:860px;margin:0 auto}
+button,input{font:inherit;font-size:16px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--curtain);color:#fff6e8}
+.top h1{font-size:clamp(32px,6vw,52px);letter-spacing:.01em}
+.top p{margin:6px 0 18px;color:#f3d9c4}
+.who{display:flex;gap:10px;flex-wrap:wrap}
+.who input{flex:1 1 220px;min-height:48px;padding:0 14px;border-radius:10px;border:2px solid #f3d27a;background:#fffaf1;color:#241014}
+.who button{min-height:48px;padding:0 22px;border-radius:10px;border:0;background:#f3d27a;color:#3a1a00;font-weight:800;cursor:pointer}
+</style>
+<header class="band top">
+  <div class="wrap">
+    <h1>Game Awards bingo</h1>
+    <p>Type your Twitch name to load your card. Everyone's card is different.</p>
+    <form class="who" id="who">
+      <input id="name" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Your Twitch name" aria-label="Your Twitch name">
+      <button type="submit">Load my card</button>
+    </form>
+  </div>
+</header>
+
+<style>
+.cardband{padding-top:clamp(18px,3vw,32px)}
+.ticket{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:clamp(10px,2vw,18px);box-shadow:0 18px 40px -24px rgba(60,10,20,.55)}
+.thead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 4px 10px}
+.thead h2{font-size:clamp(22px,4vw,32px)}
+.thead span{color:var(--muted);font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(4px,1vw,8px)}
+.cell{position:relative;min-height:clamp(84px,15vw,128px);border:1.5px solid var(--line);border-radius:10px;background:transparent;color:var(--ink);padding:22px 6px 8px;text-align:center;font-size:clamp(13px,1.7vw,15px);line-height:1.2;cursor:pointer;hyphens:auto;overflow-wrap:anywhere;transition:background .15s,transform .15s}
+.cell:hover{border-color:var(--gold)}
+.cell b{position:absolute;top:5px;left:7px;font:700 13px Oswald,sans-serif;color:var(--gold)}
+.cell.on{background:var(--stamp);border-color:var(--gold);font-weight:600}
+.cell.on::after{content:"";position:absolute;right:6px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--gold)}
+.cell.free{background:var(--curtain);color:#fff6e8;border-color:var(--curtain);font:700 clamp(15px,2.4vw,22px) Oswald,sans-serif;cursor:default}
+.cell.win{box-shadow:inset 0 0 0 3px var(--gold)}
+.cell:active:not(.free){transform:scale(.97)}
+.status{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}
+.status p{margin:0;font-weight:600}
+.status p.hot{color:var(--gold);font-size:18px}
+.ghost{min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.empty{padding:48px 16px;text-align:center;color:var(--muted)}
+@media(max-width:600px){.cell{padding:20px 3px 6px;font-size:13px}.cell b{left:4px;font-size:12px}}
+</style>
+<main class="band cardband">
+  <div class="wrap">
+    <div class="ticket">
+      <div class="thead"><h2 id="title">Your card</h2><span>Tap a square when it happens</span></div>
+      <div id="grid" class="grid" aria-live="polite"></div>
+      <p id="empty" class="empty">Enter your Twitch name above to see your card.</p>
+    </div>
+    <div class="status" id="status" hidden>
+      <p id="msg"></p>
+      <button class="ghost" id="clear" type="button">Clear my marks</button>
+    </div>
+  </div>
+</main>
+
+<style>
+.how{border-top:1px solid var(--line)}
+.how h2{font-size:28px;margin-bottom:10px}
+.how ol.rules{padding-left:20px;margin:0 0 24px}
+.how ol.rules li{margin:4px 0}
+.how code{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:15px}
+.list{columns:2 300px;column-gap:28px;padding:0;margin:0;list-style:none}
+.list li{break-inside:avoid;display:flex;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.list li b{font-family:Oswald,sans-serif;color:var(--gold);min-width:2.2em;text-align:right}
+.list li.mine{font-weight:600}
+</style>
+<section class="band how">
+  <div class="wrap">
+    <h2>How it works</h2>
+    <ol class="rules">
+      <li>Mods call squares in chat by number as things happen on the show (watch for <code>BINGO CALL!</code>).</li>
+      <li>Mark your card here. Your marks stay in this browser only; chat's called list is what counts.</li>
+      <li>Got five in a row, column or diagonal? Type <code>!bingo</code> in chat. The bot checks your card against called squares.</li>
+      <li>First verified bingo wins the biggest point prize; later bingos still pay out. <code>!called</code> shows what's been called.</li>
+    </ol>
+    <h2>All squares</h2>
+    <ol class="list" id="list"></ol>
+  </div>
+</section>
+
+<script>
+// Shared card logic. This exact text is embedded in both the web page and every Lumia script,
+// so a viewer's card is identical everywhere. Do not use double-curly braces in here (Lumia templating).
+function bingoHash(str) {
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < str.length; i++) {
+    const c = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  return h1 >>> 0;
+}
+function bingoRng(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function bingoNormUser(u) {
+  return String(u || '').trim().replace(/^@/, '').toLowerCase();
+}
+// Returns 25 entries: square numbers (1-based) with 0 for the FREE centre.
+function bingoCard(username, seed, squareCount) {
+  const rand = bingoRng(bingoHash(String(seed) + ':' + bingoNormUser(username)));
+  const ids = [];
+  for (let i = 1; i <= squareCount; i++) ids.push(i);
+  for (let i = ids.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    const t = ids[i]; ids[i] = ids[j]; ids[j] = t;
+  }
+  const picked = ids.slice(0, 24);
+  picked.splice(12, 0, 0);
+  return picked;
+}
+// Returns the winning lines (arrays of cell indexes) given a set of marked square numbers.
+function bingoLines(card, markedNums) {
+  const hit = card.map(function (n) { return n === 0 || markedNums.indexOf(n) !== -1; });
+  const lines = [];
+  for (let r = 0; r < 5; r++) lines.push([0, 1, 2, 3, 4].map(function (c) { return r * 5 + c; }));
+  for (let c = 0; c < 5; c++) lines.push([0, 1, 2, 3, 4].map(function (r) { return r * 5 + c; }));
+  lines.push([0, 6, 12, 18, 24], [4, 8, 12, 16, 20]);
+  return lines.filter(function (l) { return l.every(function (i) { return hit[i]; }); });
+}
+
+{
+  const SEED = 'tga-2026-12-10';
+  const SQUARES = ["GTA VI wins Game of the Year","A GOTY nominee other than GTA VI wins","GTA VI loses a category it was favored in","Zelda: Ocarina of Time wins anything","Resident Evil Requiem wins an award","Control Resonant wins an award","007 First Light wins an award","Phantom Blade Zero wins an award","Hideo Kojima appears on stage or on video","Geoff Keighley holds up a Doritos / Mountain Dew product","A winner's speech gets played off by the orchestra","Someone thanks their mom or family on stage","A winner gives a speech that runs very long","A surprise remake or remaster is announced","A Half-Life or Valve tease of any kind","A brand-new Nintendo game is revealed","A trailer ends with only a logo and a year","A trailer ends with \"Available Now\" (shadow drop)","A celebrity with no clear gaming connection presents","A live music performance by a game soundtrack band or composer","Game Awards Orchestra medley of nominees","A 'gameplay' trailer that is obviously all CGI","A Soulslike reveal","An awkward silence or technical hiccup on stage","A presenter mispronounces a game or name","A gacha or mobile game gets a world premiere","A movie or TV adaptation gets a trailer or ad","An indie studio wins and is visibly shocked","A winner gives a political or industry-issue speech","A FromSoftware announcement","A sequel to a game nominated tonight is teased","The show runs past its scheduled end time","A Hollywood actor appears in a game trailer","Geoff says 'world premiere' within the first 10 minutes","A Player's Voice result gets loud chat reaction"];
+  const $ = id => document.getElementById(id);
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  let user = '', card = [], marks = [];
+  const markKey = () => 'tgaBingo:' + SEED + ':' + user;
+
+  function renderList() {
+    const mine = new Set(card);
+    $('list').innerHTML = '';
+    SQUARES.forEach((t, i) => {
+      const li = document.createElement('li');
+      if (mine.has(i + 1)) li.className = 'mine';
+      const b = document.createElement('b'); b.textContent = '#' + (i + 1);
+      const s = document.createElement('span'); s.textContent = t;
+      li.append(b, s); $('list').append(li);
+    });
+  }
+
+  function render() {
+    const grid = $('grid');
+    grid.innerHTML = '';
+    if (!user) { $('empty').hidden = false; $('status').hidden = true; $('title').textContent = 'Your card'; renderList(); return; }
+    $('empty').hidden = true; $('status').hidden = false;
+    $('title').textContent = user + "'s card";
+    const lines = bingoLines(card, marks);
+    const winCells = new Set(lines.flat());
+    card.forEach((n, i) => {
+      const c = document.createElement('button');
+      c.type = 'button';
+      if (n === 0) { c.className = 'cell free'; c.textContent = 'FREE'; c.disabled = true; }
+      else {
+        const on = marks.includes(n);
+        c.className = 'cell' + (on ? ' on' : '') + (winCells.has(i) ? ' win' : '');
+        c.setAttribute('aria-pressed', on ? 'true' : 'false');
+        const b = document.createElement('b'); b.textContent = n;
+        c.append(b, document.createTextNode(SQUARES[n - 1]));
+        c.addEventListener('click', () => toggle(n));
+      }
+      grid.append(c);
+    });
+    const count = marks.filter(n => card.includes(n)).length;
+    $('msg').className = lines.length ? 'hot' : '';
+    $('msg').textContent = lines.length
+      ? 'You have a line! Type !bingo in chat.'
+      : count + ' of 24 marked';
+    renderList();
+  }
+
+  function toggle(n) {
+    marks = marks.includes(n) ? marks.filter(m => m !== n) : marks.concat(n);
+    store.set(markKey(), JSON.stringify(marks));
+    render();
+  }
+
+  function load(name) {
+    user = bingoNormUser(name);
+    if (!user) { render(); return; }
+    card = bingoCard(user, SEED, SQUARES.length);
+    try { marks = JSON.parse(store.get(markKey()) || '[]'); } catch (e) { marks = []; }
+    if (!Array.isArray(marks)) marks = [];
+    store.set('tgaBingo:lastUser', user);
+    $('name').value = user;
+    render();
+  }
+
+  $('who').addEventListener('submit', e => { e.preventDefault(); load($('name').value); });
+  $('clear').addEventListener('click', () => { marks = []; store.set(markKey(), '[]'); render(); });
+  load(store.get('tgaBingo:lastUser') || '');
+}
+</script>
+</body>
+</html>
