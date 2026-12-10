@@ -66,6 +66,10 @@ button,input{font:inherit;font-size:16px}
 .status p.hot{color:var(--gold);font-size:18px}
 .ghost{min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
 .empty{padding:48px 16px;text-align:center;color:var(--muted)}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.ghost.armed{background:var(--curtain);border-color:var(--curtain);color:#fff6e8}
+.grid.swapping .cell:not(.free){border-style:dashed;border-color:var(--curtain)}
+.swapnote{margin:12px 0 0;padding:12px 14px;border-radius:10px;background:var(--card);border:1.5px solid var(--gold)}
 @media(max-width:600px){.cell{padding:20px 3px 6px;font-size:13px}.cell b{left:4px;font-size:12px}}
 </style>
 <main class="band cardband">
@@ -77,8 +81,14 @@ button,input{font:inherit;font-size:16px}
     </div>
     <div class="status" id="status" hidden>
       <p id="msg"></p>
-      <button class="ghost" id="clear" type="button">Clear my marks</button>
+      <div class="acts">
+        <button class="ghost" id="swap" type="button">Swap a square</button>
+        <button class="ghost" id="newcard" type="button">New card</button>
+        <button class="ghost" id="undo" type="button" hidden>Undo</button>
+        <button class="ghost" id="clear" type="button">Clear my marks</button>
+      </div>
     </div>
+    <p class="swapnote" id="swapnote" hidden></p>
   </div>
 </main>
 
@@ -101,6 +111,8 @@ button,input{font:inherit;font-size:16px}
       <li>Mark your card here. Your marks stay in this browser only; chat's called list is what counts.</li>
       <li>Got five in a row, column or diagonal? Type <code>!bingo</code> in chat. The bot checks your card against called squares.</li>
       <li>First verified bingo wins the biggest point prize; later bingos still pay out. <code>!called</code> shows what's been called.</li>
+      <li>Don't like a square? Type <code>!swap</code> and its number in chat to trade it for a new one (<span id="cost"></span> points, up to <span id="maxs"></span> swaps). Then tap Swap here and pick the same square so your card matches.</li>
+      <li>Want a whole new card? Type <code>!newcard</code> in chat (<span id="ccost"></span> points), then tap New card here. A new card comes with fresh swaps.</li>
     </ol>
     <h2>All squares</h2>
     <ol class="list" id="list"></ol>
@@ -134,8 +146,12 @@ function bingoNormUser(u) {
   return String(u || '').trim().replace(/^@/, '').toLowerCase();
 }
 // Returns 25 entries: square numbers (1-based) with 0 for the FREE centre.
-function bingoCard(username, seed, squareCount) {
-  const rand = bingoRng(bingoHash(String(seed) + ':' + bingoNormUser(username)));
+// swaps: square numbers the viewer paid to drop, in the order they dropped them. Each one is
+// replaced in place by the next unused square from the viewer's own shuffled order.
+// reroll: how many times the viewer has bought a whole new card (0 = their original card).
+function bingoCard(username, seed, squareCount, swaps, reroll) {
+  const r = Number(reroll) || 0;
+  const rand = bingoRng(bingoHash(String(seed) + ':' + bingoNormUser(username) + (r ? '#' + r : '')));
   const ids = [];
   for (let i = 1; i <= squareCount; i++) ids.push(i);
   for (let i = ids.length - 1; i > 0; i--) {
@@ -143,6 +159,11 @@ function bingoCard(username, seed, squareCount) {
     const t = ids[i]; ids[i] = ids[j]; ids[j] = t;
   }
   const picked = ids.slice(0, 24);
+  const pool = ids.slice(24);
+  (swaps || []).forEach(function (d) {
+    const at = picked.indexOf(d);
+    if (at !== -1 && pool.length) picked[at] = pool.shift();
+  });
   picked.splice(12, 0, 0);
   return picked;
 }
@@ -158,14 +179,28 @@ function bingoLines(card, markedNums) {
 
 {
   const SEED = 'tga-2026-12-10';
+  const SWAP_COST = 500;
+  const CARD_COST = 1000;
+  const MAX_SWAPS = 3;
   const SQUARES = ["GTA VI wins Game of the Year","A GOTY nominee other than GTA VI wins","GTA VI loses a category it was favored in","Zelda: Ocarina of Time wins anything","Resident Evil Requiem wins an award","Control Resonant wins an award","007 First Light wins an award","Phantom Blade Zero wins an award","Hideo Kojima appears on stage or on video","Geoff Keighley holds up a Doritos / Mountain Dew product","A winner's speech gets played off by the orchestra","Someone thanks their mom or family on stage","A winner gives a speech that runs very long","A surprise remake or remaster is announced","A Half-Life or Valve tease of any kind","A brand-new Nintendo game is revealed","A trailer ends with only a logo and a year","A trailer ends with \"Available Now\" (shadow drop)","A celebrity with no clear gaming connection presents","A live music performance by a game soundtrack band or composer","Game Awards Orchestra medley of nominees","A 'gameplay' trailer that is obviously all CGI","A Soulslike reveal","An awkward silence or technical hiccup on stage","A presenter mispronounces a game or name","A gacha or mobile game gets a world premiere","A movie or TV adaptation gets a trailer or ad","An indie studio wins and is visibly shocked","A winner gives a political or industry-issue speech","A FromSoftware announcement","A sequel to a game nominated tonight is teased","The show runs past its scheduled end time","A Hollywood actor appears in a game trailer","Geoff says 'world premiere' within the first 10 minutes","The Muppets make an appearance"];
   const $ = id => document.getElementById(id);
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   };
-  let user = '', card = [], marks = [];
+  const isNums = a => Array.isArray(a) && a.every(n => Number.isInteger(n));
+  let user = '', card = [], marks = [], st = { r: 0, swaps: [], hist: [] }, swapping = false, newArmed = false;
   const markKey = () => 'tgaBingo:' + SEED + ':' + user;
+  const stateKey = () => 'tgaBingoState:' + SEED + ':' + user;
+  const oldSwapKey = () => 'tgaBingoSwaps:' + SEED + ':' + user;
+  const readJSON = (k, fb) => { try { const v = JSON.parse(store.get(k)); return v == null ? fb : v; } catch (e) { return fb; } };
+  $('cost').textContent = SWAP_COST;
+  $('maxs').textContent = MAX_SWAPS;
+  $('ccost').textContent = CARD_COST;
+
+  function rebuild() { card = bingoCard(user, SEED, SQUARES.length, st.swaps, st.r); }
+  function save() { store.set(stateKey(), JSON.stringify(st)); }
+  function remember() { st.hist.push({ r: st.r, swaps: st.swaps.slice() }); if (st.hist.length > 20) st.hist.shift(); }
 
   function renderList() {
     const mine = new Set(card);
@@ -184,7 +219,7 @@ function bingoLines(card, markedNums) {
     grid.innerHTML = '';
     if (!user) { $('empty').hidden = false; $('status').hidden = true; $('title').textContent = 'Your card'; renderList(); return; }
     $('empty').hidden = true; $('status').hidden = false;
-    $('title').textContent = user + "'s card";
+    $('title').textContent = user + "'s card" + (st.r ? ' (card ' + (st.r + 1) + ')' : '');
     const lines = bingoLines(card, marks);
     const winCells = new Set(lines.flat());
     card.forEach((n, i) => {
@@ -197,16 +232,34 @@ function bingoLines(card, markedNums) {
         c.setAttribute('aria-pressed', on ? 'true' : 'false');
         const b = document.createElement('b'); b.textContent = n;
         c.append(b, document.createTextNode(SQUARES[n - 1]));
-        c.addEventListener('click', () => toggle(n));
+        c.addEventListener('click', () => swapping ? doSwap(n) : toggle(n));
       }
       grid.append(c);
     });
     const count = marks.filter(n => card.includes(n)).length;
     $('msg').className = lines.length ? 'hot' : '';
-    $('msg').textContent = lines.length
-      ? 'You have a line! Type !bingo in chat.'
-      : count + ' of 24 marked';
+    $('msg').textContent = lines.length ? 'You have a line! Type !bingo in chat.' : count + ' of 24 marked';
+    const left = MAX_SWAPS - st.swaps.length;
+    grid.classList.toggle('swapping', swapping);
+    $('swap').classList.toggle('armed', swapping);
+    $('swap').textContent = swapping ? 'Cancel swap' : 'Swap a square (' + left + ' left)';
+    $('swap').disabled = left <= 0 && !swapping;
+    $('newcard').classList.toggle('armed', newArmed);
+    $('newcard').textContent = newArmed ? 'Tap again to confirm' : 'New card (' + CARD_COST + ' pts)';
+    $('undo').hidden = !st.hist.length;
     renderList();
+  }
+
+  function note(text) { $('swapnote').hidden = !text; $('swapnote').textContent = text || ''; }
+
+  function doSwap(n) {
+    swapping = false;
+    const at = card.indexOf(n);
+    const repl = bingoCard(user, SEED, SQUARES.length, st.swaps.concat(n), st.r)[at];
+    if (repl === n) { note('No spare squares left to swap in.'); render(); return; }
+    remember(); st.swaps.push(n); save(); rebuild();
+    note('Swapped #' + n + ' for #' + repl + '. Type !swap ' + n + ' in chat to make it official (' + SWAP_COST + ' points). If chat says no, tap Undo.');
+    render();
   }
 
   function toggle(n) {
@@ -217,10 +270,21 @@ function bingoLines(card, markedNums) {
 
   function load(name) {
     user = bingoNormUser(name);
+    swapping = false; newArmed = false; note('');
     if (!user) { render(); return; }
-    card = bingoCard(user, SEED, SQUARES.length);
-    try { marks = JSON.parse(store.get(markKey()) || '[]'); } catch (e) { marks = []; }
-    if (!Array.isArray(marks)) marks = [];
+    const saved = readJSON(stateKey(), null);
+    st = { r: 0, swaps: [], hist: [] };
+    if (saved && typeof saved === 'object') {
+      st.r = Number.isInteger(saved.r) && saved.r >= 0 ? saved.r : 0;
+      st.swaps = isNums(saved.swaps) ? saved.swaps : [];
+      st.hist = Array.isArray(saved.hist) ? saved.hist.filter(h => h && Number.isInteger(h.r) && isNums(h.swaps)) : [];
+    } else {
+      const old = readJSON(oldSwapKey(), []);
+      if (isNums(old)) st.swaps = old;
+    }
+    rebuild();
+    const m = readJSON(markKey(), []);
+    marks = isNums(m) ? m : [];
     store.set('tgaBingo:lastUser', user);
     $('name').value = user;
     render();
@@ -228,6 +292,27 @@ function bingoLines(card, markedNums) {
 
   $('who').addEventListener('submit', e => { e.preventDefault(); load($('name').value); });
   $('clear').addEventListener('click', () => { marks = []; store.set(markKey(), '[]'); render(); });
+  $('swap').addEventListener('click', () => {
+    swapping = !swapping; newArmed = false;
+    note(swapping ? 'Tap the square you want to trade away.' : '');
+    render();
+  });
+  $('newcard').addEventListener('click', () => {
+    swapping = false;
+    if (!newArmed) { newArmed = true; note('A whole new card costs ' + CARD_COST + ' points and resets your swaps. Tap again to confirm.'); render(); return; }
+    newArmed = false;
+    remember(); st.r += 1; st.swaps = []; save(); rebuild();
+    note('New card loaded. Type !newcard in chat to make it official (' + CARD_COST + ' points). If chat says no, tap Undo.');
+    render();
+  });
+  $('undo').addEventListener('click', () => {
+    const prev = st.hist.pop();
+    if (!prev) return;
+    st.r = prev.r; st.swaps = prev.swaps; save(); rebuild();
+    swapping = false; newArmed = false;
+    note('Last change undone.');
+    render();
+  });
   load(store.get('tgaBingo:lastUser') || '');
 }
 </script>
